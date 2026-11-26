@@ -113,6 +113,7 @@ body {
 .db-appheader__logo {
   margin-right: auto;
   display: flex;
+  flex-shrink: 0;
 }
 .db-appheader__logo img {
   display: block;
@@ -122,6 +123,86 @@ body {
 .db-appheader__nav {
   display: flex;
   gap: 6px;
+  flex-shrink: 0;
+}
+/* Domeček + pilulky: zabírá místo mezi logem a avatarem, obsah vpravo. */
+.db-appheader__right {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+/* Místo pro pilulky - jeho šířku měří NavPills. */
+.db-appheader__navfit {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+}
+/* Neviditelná kopie všech pilulek jen pro změření šířek. */
+.db-appheader__nav--measure {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+.db-appheader__more {
+  position: relative;
+  display: flex;
+}
+.db-appheader__more-btn,
+.db-appheader__more-btn:hover:not(:disabled) {
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.db-appheader__more-btn:hover:not(:disabled),
+.db-appheader__more-btn[aria-expanded='true'] {
+  background: #fff;
+  color: var(--db-color-brand);
+}
+.db-appheader__more-panel {
+  position: absolute;
+  right: 0;
+  top: 50px;
+  z-index: 800;
+  min-width: 200px;
+  background: #fff;
+  border-radius: var(--db-radius);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+.db-appheader__more-panel a {
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--db-color-brand);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.db-appheader__more-panel a:hover,
+.db-appheader__more-panel a[aria-current='page'] {
+  background: rgba(var(--db-color-brand-rgb), 0.08);
 }
 .db-appheader__nav a {
   padding: 8px 16px;
@@ -135,6 +216,8 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-decoration: none;
+  /* Tlačítka se nikdy nezalamují do dvou řádků (mění to vzhled lišty). */
+  white-space: nowrap;
   transition: background 0.2s ease, color 0.2s ease;
 }
 .db-appheader__nav a:hover,
@@ -143,7 +226,7 @@ body {
   color: var(--db-color-brand);
 }
 @media (max-width: 899px) {
-  .db-appheader__nav {
+  .db-appheader__navfit {
     display: none;
   }
   .db-appheader__inner {
@@ -470,10 +553,6 @@ body {
 .db-appheader__home.is-active {
   background: #fff;
   color: var(--db-color-brand);
-}
-/* Logo vlevo odsune zbytek doprava - domeček, pilulky a avatar těsně u sebe. */
-.db-appheader__inner > .db-appheader__home {
-  margin-right: -12px;
 }
 .db-status__btn {
   display: inline-flex;
@@ -1073,4 +1152,126 @@ button.db-timeline__bar:hover:not(:disabled) {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   margin-right: 0;
+}
+
+/* Potvrzovací okno (ConfirmDialog.tsx) - náhrada systémového confirm().
+   Nad vším včetně jiných dialogů a seznamu Select (2000). */
+.db-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(2px);
+  animation: db-confirm-fade 0.15s ease-out;
+}
+
+.db-confirm__box {
+  width: 100%;
+  max-width: 400px;
+  padding: 24px;
+  border-radius: var(--db-radius-lg);
+  background: var(--db-color-bg);
+  color: var(--db-color-fg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  font-family: var(--db-font-body);
+  animation: db-confirm-pop 0.15s ease-out;
+}
+
+.db-confirm__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  color: var(--db-color-error);
+  background: color-mix(in srgb, var(--db-color-error) 12%, transparent);
+}
+
+.db-confirm__title {
+  margin: 0;
+  font-family: var(--db-font-heading);
+  font-weight: var(--db-font-heading-weight);
+  font-size: 18px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.db-confirm__box--danger .db-confirm__title {
+  color: var(--db-color-error);
+}
+
+.db-confirm__message {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--db-color-muted);
+  white-space: pre-line; /* odstavce oddělené \n\n */
+}
+
+.db-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.db-confirm__btn {
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 1px solid var(--db-color-border);
+  border-radius: var(--db-radius-pill);
+  background: transparent;
+  color: var(--db-color-fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--db-font-body-weight-control);
+  cursor: pointer;
+}
+
+.db-confirm__btn:hover {
+  border-color: var(--db-color-muted);
+}
+
+.db-confirm__btn--primary {
+  border-color: var(--db-color-accent);
+  background: var(--db-color-accent);
+  color: var(--db-color-on-accent);
+}
+
+.db-confirm__btn--primary:hover {
+  border-color: var(--db-color-accent);
+  filter: brightness(0.93);
+}
+
+.db-confirm__box--danger .db-confirm__btn--primary {
+  border-color: var(--db-color-error);
+  background: var(--db-color-error);
+  color: #fff;
+}
+
+.db-confirm__btn:focus-visible {
+  outline: 2px solid var(--db-color-brand);
+  outline-offset: 2px;
+}
+
+@keyframes db-confirm-fade {
+  from { opacity: 0; }
+}
+
+@keyframes db-confirm-pop {
+  from { opacity: 0; transform: scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-confirm,
+  .db-confirm__box {
+    animation: none;
+  }
 }
