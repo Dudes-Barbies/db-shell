@@ -1,5 +1,6 @@
 import { AccountMenu, type AccountMenuProps } from './AccountMenu'
 import { FloatingMenu } from './FloatingMenu'
+import { GlobalSearch, type GlobalSearchProps } from './GlobalSearch'
 import { HomeIcon } from './HomeIcon'
 import { NavPills } from './NavPills'
 import type { NavItem } from './internalPlatformNav'
@@ -16,6 +17,12 @@ export interface AppHeaderProps {
   homeHref?: string
   /** Uživatel je právě na homepage (zvýraznit domeček). */
   homeActive?: boolean
+  /**
+   * Globální vyhledávání - když je, lupa vedle avatara (desktop) a kulaté
+   * tlačítko nad burgerem (telefon). Appka ho předá jen uživatelům
+   * s oprávněním homepage.search.
+   */
+  search?: Omit<GlobalSearchProps, 'variant'>
 }
 
 /**
@@ -24,7 +31,7 @@ export interface AppHeaderProps {
  * iniciály s menu účtu vpravo. Na telefonu se navigace přesune do plovoucí
  * bubliny vpravo dole (FloatingMenu).
  */
-export function AppHeader({ logoHref, logoSrc, navItems, account, homeHref, homeActive }: AppHeaderProps) {
+export function AppHeader({ logoHref, logoSrc, navItems, account, homeHref, homeActive, search }: AppHeaderProps) {
   return (
     <>
       <header className="db-appheader">
@@ -46,10 +53,15 @@ export function AppHeader({ logoHref, logoSrc, navItems, account, homeHref, home
             </a>
             {navItems.length > 0 && <NavPills items={navItems} />}
           </div>
+          {search && <GlobalSearch {...search} variant="icon" className="db-search-icon--desktop" />}
           <AccountMenu {...account} />
         </div>
       </header>
-      <FloatingMenu items={navItems} className="db-fab--mobile-only" />
+      <FloatingMenu
+        items={navItems}
+        className="db-fab--mobile-only"
+        search={search ? <GlobalSearch {...search} variant="fab" shortcut={false} /> : undefined}
+      />
     </>
   )
 }

@@ -41,3 +41,17 @@ export type {
   TimelineItem,
   PlacementTimelineProps,
 } from './Placements'
+export { GlobalSearch } from './GlobalSearch'
+export type { GlobalSearchProps } from './GlobalSearch'
+export {
+  platformSearch,
+  searchLocal,
+  writeSearchIndex,
+  readSearchIndex,
+  clearSearchIndex,
+  SearchError,
+  SEARCH_GROUP_LABELS,
+  SEARCH_GROUP_ORDER,
+} from './globalSearchData'
+export type { SearchItem, SearchGroup, RemoteSearch, PlatformSearchConfig } from './globalSearchData'
+export { normalize, queryTokens, tokenStems, tokenScore, highlightParts, snippetAround } from './textSearch'
