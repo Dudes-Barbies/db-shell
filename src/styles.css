@@ -1554,3 +1554,31 @@ button.db-timeline__bar:hover:not(:disabled) {
     animation-duration: 3s;
   }
 }
+.db-search__item-more {
+  flex: none;
+  margin-left: auto;
+  align-self: center;
+  opacity: 0.5;
+}
+.db-search__back,
+.db-search__back:hover:not(:disabled) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 0;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.db-search__back:hover:not(:disabled) {
+  background: rgba(var(--db-color-brand-rgb), 0.08);
+}

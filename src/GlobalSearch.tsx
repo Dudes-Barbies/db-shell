@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { BookOpen, Folder, ListTodo, LoaderCircle, Newspaper, Search, User, Workflow, Wrench, X } from './icons'
+import { BookOpen, ChevronLeft, ChevronRight, Folder, Link as LinkIcon, ListTodo, LoaderCircle, Newspaper, Search, User, Workflow, Wrench, X } from './icons'
 import { highlightParts, queryTokens } from './textSearch'
 import {
   SEARCH_GROUP_LABELS,
@@ -43,7 +43,8 @@ const GROUP_ICONS: Record<SearchGroup, typeof Search> = {
 }
 
 // Odkaz z místních dat (localStorage) - pustit jen http(s) a cesty na webu.
-function safeHref(href: string): string | null {
+function safeHref(href: string | undefined): string | null {
+  if (!href) return null
   if (href.startsWith('/') && !href.startsWith('//')) return href
   try {
     const url = new URL(href, window.location.href)
@@ -138,6 +139,8 @@ function SearchDialog({
   })
   const [loading, setLoading] = useState(false)
   const [active, setActive] = useState(0)
+  // Otevřená složka (dlaždice) - místo výsledků se ukáže její obsah.
+  const [folder, setFolder] = useState<SearchItem | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
@@ -202,13 +205,24 @@ function SearchDialog({
     return SEARCH_GROUP_ORDER.flatMap((group) => all.filter((r) => r.group === group))
   }, [ready, trimmed, items, remoteState])
 
-  useEffect(() => setActive(0), [trimmed])
+  const shown = folder ? (folder.children ?? []) : results
+
+  useEffect(() => {
+    setActive(0)
+    setFolder(null)
+  }, [trimmed])
+  useEffect(() => setActive(0), [folder])
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
   const openItem = (item: SearchItem) => {
+    if (item.children && !item.href) {
+      setFolder(item)
+      inputRef.current?.focus()
+      return
+    }
     const href = safeHref(item.href)
     if (!href) return
     if (item.newTab) {
@@ -222,21 +236,62 @@ function SearchDialog({
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault()
-      onClose()
+      if (folder) setFolder(null)
+      else onClose()
     } else if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setActive((i) => Math.min(i + 1, results.length - 1))
+      setActive((i) => Math.min(i + 1, shown.length - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((i) => Math.max(i - 1, 0))
-    } else if (e.key === 'Enter' && results[active]) {
+    } else if (e.key === 'Enter' && shown[active]) {
       e.preventDefault()
-      openItem(results[active])
+      openItem(shown[active])
+    } else if (e.key === 'Backspace' && folder && query === '') {
+      setFolder(null)
     }
   }
 
   const remoteError = remoteState.query === trimmed ? remoteState.error : null
   let index = -1
+
+  const renderItem = (item: SearchItem, i: number, Icon: typeof Search) => {
+    const isFolder = !!item.children && !item.href
+    return (
+      <a
+        key={`${item.group}:${item.id}`}
+        id={`${listId}-${i}`}
+        data-index={i}
+        role="option"
+        aria-selected={i === active}
+        className={`db-search__item${i === active ? ' is-active' : ''}`}
+        href={safeHref(item.href) ?? undefined}
+        target={item.newTab ? '_blank' : undefined}
+        rel={item.newTab ? 'noopener noreferrer' : undefined}
+        tabIndex={-1}
+        onMouseMove={() => setActive(i)}
+        onClick={(e) => {
+          if (!isFolder && (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) return
+          e.preventDefault()
+          openItem(item)
+        }}
+      >
+        <Icon size={18} aria-hidden className="db-search__item-icon" />
+        <span className="db-search__item-text">
+          <span className="db-search__item-title">
+            <Highlight text={item.title} tokens={folder ? [] : tokens} />
+          </span>
+          {item.subtitle && <span className="db-search__item-sub">{item.subtitle}</span>}
+          {item.snippet && (
+            <span className="db-search__item-snippet">
+              <Highlight text={item.snippet} tokens={tokens} />
+            </span>
+          )}
+        </span>
+        {isFolder && <ChevronRight size={18} aria-hidden className="db-search__item-more" />}
+      </a>
+    )
+  }
 
   return (
     <div className="db-search" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -251,9 +306,9 @@ function SearchDialog({
             placeholder="Hledat složky, procesy, Bibli, lidi…"
             aria-label="Hledat"
             role="combobox"
-            aria-expanded={results.length > 0}
+            aria-expanded={shown.length > 0}
             aria-controls={listId}
-            aria-activedescendant={results[active] ? `${listId}-${active}` : undefined}
+            aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
             maxLength={100}
             autoComplete="off"
             enterKeyHint="search"
@@ -265,8 +320,19 @@ function SearchDialog({
         </div>
 
         <div className="db-search__results" id={listId} role="listbox" ref={listRef} aria-label="Výsledky">
-          {!ready && <p className="db-search__hint">Napiš aspoň dvě písmena.</p>}
-          {ready &&
+          {folder && (
+            <section className="db-search__group" role="group" aria-label={folder.title}>
+              <button type="button" className="db-search__back" onClick={() => setFolder(null)}>
+                <ChevronLeft size={18} aria-hidden />
+                <span>{folder.title}</span>
+              </button>
+              {shown.map((item, i) => renderItem(item, i, item.children ? Folder : LinkIcon))}
+              {shown.length === 0 && <p className="db-search__hint">Složka je prázdná.</p>}
+            </section>
+          )}
+          {!folder && !ready && <p className="db-search__hint">Napiš aspoň dvě písmena.</p>}
+          {!folder &&
+            ready &&
             SEARCH_GROUP_ORDER.map((group) => {
               const inGroup = results.filter((r) => r.group === group)
               if (inGroup.length === 0) return null
@@ -274,51 +340,15 @@ function SearchDialog({
               return (
                 <section key={group} className="db-search__group" role="group" aria-label={SEARCH_GROUP_LABELS[group]}>
                   <h3>{SEARCH_GROUP_LABELS[group]}</h3>
-                  {inGroup.map((item) => {
-                    index += 1
-                    const i = index
-                    return (
-                      <a
-                        key={`${group}:${item.id}`}
-                        id={`${listId}-${i}`}
-                        data-index={i}
-                        role="option"
-                        aria-selected={i === active}
-                        className={`db-search__item${i === active ? ' is-active' : ''}`}
-                        href={safeHref(item.href) ?? undefined}
-                        target={item.newTab ? '_blank' : undefined}
-                        rel={item.newTab ? 'noopener noreferrer' : undefined}
-                        tabIndex={-1}
-                        onMouseMove={() => setActive(i)}
-                        onClick={(e) => {
-                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
-                          e.preventDefault()
-                          openItem(item)
-                        }}
-                      >
-                        <Icon size={18} aria-hidden className="db-search__item-icon" />
-                        <span className="db-search__item-text">
-                          <span className="db-search__item-title">
-                            <Highlight text={item.title} tokens={tokens} />
-                          </span>
-                          {item.subtitle && <span className="db-search__item-sub">{item.subtitle}</span>}
-                          {item.snippet && (
-                            <span className="db-search__item-snippet">
-                              <Highlight text={item.snippet} tokens={tokens} />
-                            </span>
-                          )}
-                        </span>
-                      </a>
-                    )
-                  })}
+                  {inGroup.map((item) => renderItem(item, (index += 1), group === 'tiles' && !item.children ? LinkIcon : Icon))}
                 </section>
               )
             })}
-          {ready && !loading && results.length === 0 && !remoteError && (
+          {!folder && ready && !loading && results.length === 0 && !remoteError && (
             <p className="db-search__hint">Nic jsem nenašel. Zkus jiné slovo.</p>
           )}
-          {remoteError && <p className="db-search__error">{remoteError}</p>}
-          {ready && extra?.(trimmed)}
+          {!folder && remoteError && <p className="db-search__error">{remoteError}</p>}
+          {!folder && ready && extra?.(trimmed)}
         </div>
       </div>
     </div>

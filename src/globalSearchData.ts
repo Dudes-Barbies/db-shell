@@ -16,9 +16,12 @@ export interface SearchItem {
   subtitle?: string
   /** Úryvek kolem shody v textu. */
   snippet?: string
-  href: string
+  /** Kam vede; složka bez odkazu se otevře přímo v okně hledání (children). */
+  href?: string
   /** Otevřít v nové záložce (odkazy dlaždic mimo platformu). */
   newTab?: boolean
+  /** Obsah složky - po kliknutí se ukáže v okně hledání. */
+  children?: SearchItem[]
 }
 
 export const SEARCH_GROUP_LABELS: Record<SearchGroup, string> = {
