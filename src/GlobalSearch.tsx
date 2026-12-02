@@ -22,7 +22,11 @@ export interface GlobalSearchProps {
    * nad burgerem (telefon, FloatingMenu).
    */
   variant?: 'icon' | 'field' | 'fab'
-  /** Zkratky / a Cmd/Ctrl+K. Výchozí zapnuto kromě `fab` (ať se neregistrují dvakrát). */
+  /**
+   * Zkratka Cmd/Ctrl+K (všude) a / (jen pole na plátně homepage - v appkách
+   * má / vlastní hledání stránky, např. Procesy). Výchozí zapnuto kromě
+   * `fab` (ať se neregistrují dvakrát).
+   */
   shortcut?: boolean
   className?: string
   /** Volitelný blok pod výsledky (připraveno pro „Zeptat se AI“). */
@@ -75,6 +79,7 @@ export function GlobalSearch({ items = [], remote, variant = 'icon', shortcut, c
   }, [])
 
   const withShortcut = shortcut ?? variant !== 'fab'
+  const withSlash = variant === 'field'
   useEffect(() => {
     if (!withShortcut) return
     const onKey = (e: KeyboardEvent) => {
@@ -83,14 +88,14 @@ export function GlobalSearch({ items = [], remote, variant = 'icon', shortcut, c
       if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         setOpen(true)
-      } else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      } else if (withSlash && e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
         setOpen(true)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [withShortcut])
+  }, [withShortcut, withSlash])
 
   const trigger =
     variant === 'field' ? (
@@ -105,7 +110,7 @@ export function GlobalSearch({ items = [], remote, variant = 'icon', shortcut, c
         type="button"
         className={`${variant === 'fab' ? 'db-search-fab' : 'db-search-icon'}${className ? ` ${className}` : ''}`}
         aria-label="Hledat"
-        title="Hledat"
+        title={variant === 'icon' ? 'Hledat (⌘K)' : 'Hledat'}
         onClick={() => setOpen(true)}
       >
         <Search size={variant === 'fab' ? 24 : 20} aria-hidden />

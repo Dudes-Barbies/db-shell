@@ -1375,6 +1375,12 @@ button.db-timeline__bar:hover:not(:disabled) {
   cursor: pointer;
   transition: opacity 0.2s ease;
 }
+/* Na desktopu je hledání v liště - bublina (i s lupou) jen na telefonu. */
+@media (min-width: 900px) {
+  .db-fab.db-fab--mobile-only {
+    display: none;
+  }
+}
 /* Otevřené menu roste nahoru přes místo lupy - lupu zatím schovat. */
 .db-fab--open .db-search-fab {
   opacity: 0;
@@ -1427,6 +1433,16 @@ button.db-timeline__bar:hover:not(:disabled) {
   font: inherit;
   font-size: 17px;
   font-weight: 600;
+}
+.db-search__bar input[type='search'],
+.db-search__bar input[type='search']:focus,
+.db-search__bar input[type='search']:focus-visible {
+  border: none;
+  outline: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .db-search__bar input::-webkit-search-cancel-button {
   display: none;
