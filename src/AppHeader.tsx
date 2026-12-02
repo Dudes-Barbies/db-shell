@@ -60,7 +60,7 @@ export function AppHeader({ logoHref, logoSrc, navItems, account, homeHref, home
       <FloatingMenu
         items={navItems}
         className="db-fab--mobile-only"
-        search={search ? <GlobalSearch {...search} variant="fab" shortcut={false} /> : undefined}
+        search={search ? <GlobalSearch {...search} variant="fab" /> : undefined}
       />
     </>
   )

@@ -1310,45 +1310,75 @@ button.db-timeline__bar:hover:not(:disabled) {
   }
 }
 
-/* Pole na plátně homepage (vpravo nahoře) - obrys jako pilulky v liště. */
-.db-search-field,
-.db-search-field:hover:not(:disabled) {
-  display: inline-flex;
+/* Bublina na plátně homepage (vpravo nahoře) - jen obrys. Lupa a
+   střídající se návrhy prosvitnou při najetí myší, při psaní (focus) zůstane
+   lupa. Žádný barevný rámeček při aktivitě. */
+.db-search-field {
+  position: relative;
+  display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 0;
+  box-sizing: border-box;
   height: 44px;
-  padding: 0 14px 0 16px;
+  padding: 0 16px 0 18px;
   border-radius: var(--db-radius-pill);
   border: 1px solid rgba(255, 255, 255, 0.5);
-  background: rgba(255, 255, 255, 0.06);
+  background: transparent;
   color: #fff;
-  font: inherit;
   font-family: var(--db-font-body);
   font-size: 15px;
   font-weight: 600;
   cursor: text;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition: background 0.3s ease;
 }
-.db-search-field:hover:not(:disabled),
-.db-search-field:focus-visible {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: #fff;
+.db-search-field.is-hover,
+.db-search-field:focus-within {
+  background: rgba(255, 255, 255, 0.06);
 }
-.db-search-field span {
-  flex: 1;
-  text-align: left;
+.db-search-field__icon {
+  flex: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.db-search-field.is-hover .db-search-field__icon,
+.db-search-field:focus-within .db-search-field__icon {
   opacity: 0.85;
 }
-.db-search-field kbd {
+.db-search-field__hint {
+  position: absolute;
+  left: 46px;
+  pointer-events: none;
+  opacity: 0;
+}
+.db-search-field.is-hover:not(:focus-within) .db-search-field__hint {
+  animation: db-search-hint 1.8s ease both;
+}
+@keyframes db-search-hint {
+  0% { opacity: 0; transform: translateY(4px); }
+  20%, 80% { opacity: 0.6; transform: none; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+.db-search-field input,
+.db-search-field input:focus,
+.db-search-field input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
   font: inherit;
-  font-size: 12px;
-  line-height: 20px;
-  min-width: 20px;
-  padding: 0 5px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  opacity: 0.7;
+  caret-color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-search-field.is-hover:not(:focus-within) .db-search-field__hint {
+    animation: none;
+    opacity: 0.6;
+  }
 }
 
 /* Tlačítko nad burgerem (telefon). */
@@ -1597,4 +1627,12 @@ button.db-timeline__bar:hover:not(:disabled) {
 }
 .db-search__back:hover:not(:disabled) {
   background: rgba(var(--db-color-brand-rgb), 0.08);
+}
+/* Bez barevného rámečku prohlížeče/appky - stav ukazuje bílé pozadí. */
+.db-search-icon:focus-visible,
+.db-search-fab:focus-visible,
+.db-search__close:focus-visible,
+.db-search__back:focus-visible,
+.db-search__item:focus-visible {
+  outline: none;
 }

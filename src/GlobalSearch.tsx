@@ -18,16 +18,13 @@ export interface GlobalSearchProps {
   remote?: RemoteSearch
   /**
    * Jak vypadá spouštěč: `icon` = lupa v kroužku vedle avatara (AppHeader),
-   * `field` = pole s nápisem Hledat (plátno homepage), `fab` = kulaté tlačítko
-   * nad burgerem (telefon, FloatingMenu).
+   * `field` = prázdná bublina na plátně homepage (lupa a návrhy jen při
+   * najetí myší, psát se dá rovnou do ní), `fab` = kulaté tlačítko nad
+   * burgerem (telefon, FloatingMenu).
    */
   variant?: 'icon' | 'field' | 'fab'
-  /**
-   * Zkratka Cmd/Ctrl+K (všude) a / (jen pole na plátně homepage - v appkách
-   * má / vlastní hledání stránky, např. Procesy). Výchozí zapnuto kromě
-   * `fab` (ať se neregistrují dvakrát).
-   */
-  shortcut?: boolean
+  /** Jen `field`: kurzor rovnou do bubliny (nová karta z rozšíření prohlížeče). */
+  autoFocus?: boolean
   className?: string
   /** Volitelný blok pod výsledky (připraveno pro „Zeptat se AI“). */
   extra?: (query: string) => ReactNode
@@ -35,6 +32,10 @@ export interface GlobalSearchProps {
 
 const MIN_QUERY = 2
 const DEBOUNCE_MS = 200
+
+// Co se v bublině při najetí myší střídá - napovídá, kde všude se hledá.
+const FIELD_HINTS = ['Struktura', 'Procesy', 'Bible', 'Záložky']
+const FIELD_HINT_MS = 1800
 
 const GROUP_ICONS: Record<SearchGroup, typeof Search> = {
   tiles: Folder,
@@ -67,51 +68,30 @@ function Highlight({ text, tokens }: { text: string; tokens: string[] }) {
 }
 
 /**
- * Globální vyhledávání - spouštěč (lupa / pole / tlačítko) a okno s výsledky
- * po skupinách. Na telefonu přes celou obrazovku. Šipky + Enter, Esc zavře.
+ * Globální vyhledávání - spouštěč (lupa / bublina / tlačítko) a okno
+ * s výsledky po skupinách. Na telefonu přes celou obrazovku. Šipky + Enter,
+ * Esc zavře.
  */
-export function GlobalSearch({ items = [], remote, variant = 'icon', shortcut, className, extra }: GlobalSearchProps) {
-  const [open, setOpen] = useState(false)
+export function GlobalSearch({ items = [], remote, variant = 'icon', autoFocus, className, extra }: GlobalSearchProps) {
+  // null = zavřeno, jinak počáteční text (z bubliny, do které se začalo psát).
+  const [openWith, setOpenWith] = useState<string | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => {
-    setOpen(false)
+    setOpenWith(null)
     triggerRef.current?.focus()
   }, [])
 
-  const withShortcut = shortcut ?? variant !== 'fab'
-  const withSlash = variant === 'field'
-  useEffect(() => {
-    if (!withShortcut) return
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null
-      const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        setOpen(true)
-      } else if (withSlash && e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault()
-        setOpen(true)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [withShortcut, withSlash])
-
   const trigger =
     variant === 'field' ? (
-      <button ref={triggerRef} type="button" className={`db-search-field${className ? ` ${className}` : ''}`} onClick={() => setOpen(true)}>
-        <Search size={18} aria-hidden />
-        <span>Hledat</span>
-        <kbd aria-hidden>/</kbd>
-      </button>
+      <SearchField className={className} autoFocus={autoFocus} onOpen={setOpenWith} paused={openWith !== null} />
     ) : (
       <button
         ref={triggerRef}
         type="button"
         className={`${variant === 'fab' ? 'db-search-fab' : 'db-search-icon'}${className ? ` ${className}` : ''}`}
         aria-label="Hledat"
-        title={variant === 'icon' ? 'Hledat (⌘K)' : 'Hledat'}
-        onClick={() => setOpen(true)}
+        title="Hledat"
+        onClick={() => setOpenWith('')}
       >
         <Search size={variant === 'fab' ? 24 : 20} aria-hidden />
       </button>
@@ -120,23 +100,86 @@ export function GlobalSearch({ items = [], remote, variant = 'icon', shortcut, c
   return (
     <>
       {trigger}
-      {open && createPortal(<SearchDialog items={items} remote={remote} onClose={close} extra={extra} />, document.body)}
+      {openWith !== null &&
+        createPortal(<SearchDialog items={items} remote={remote} initialQuery={openWith} onClose={close} extra={extra} />, document.body)}
     </>
+  )
+}
+
+/**
+ * Prázdná bublina na plátně: nenápadná, lupa a střídající se návrhy
+ * (Struktura, Procesy, ...) prosvitnou jen při najetí myší. Je to skutečné
+ * pole - první napsané písmeno otevře okno s výsledky, klik nebo Enter ho
+ * otevře prázdné.
+ */
+function SearchField({
+  className,
+  autoFocus,
+  paused,
+  onOpen,
+}: {
+  className?: string
+  autoFocus?: boolean
+  paused: boolean
+  onOpen: (query: string) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [hover, setHover] = useState(false)
+  const [hint, setHint] = useState(0)
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus()
+  }, [autoFocus])
+
+  useEffect(() => {
+    if (!hover || paused) return
+    const timer = window.setInterval(() => setHint((i) => (i + 1) % FIELD_HINTS.length), FIELD_HINT_MS)
+    return () => window.clearInterval(timer)
+  }, [hover, paused])
+
+  return (
+    <div
+      className={`db-search-field${hover ? ' is-hover' : ''}${className ? ` ${className}` : ''}`}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onClick={() => onOpen('')}
+    >
+      <Search size={18} aria-hidden className="db-search-field__icon" />
+      <span className="db-search-field__hint" aria-hidden key={hint}>
+        {FIELD_HINTS[hint]}
+      </span>
+      <input
+        ref={inputRef}
+        type="text"
+        aria-label="Hledat"
+        autoComplete="off"
+        value=""
+        onChange={(e) => e.target.value && onOpen(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            onOpen('')
+          }
+        }}
+      />
+    </div>
   )
 }
 
 function SearchDialog({
   items,
   remote,
+  initialQuery,
   onClose,
   extra,
 }: {
   items: SearchItem[]
   remote?: RemoteSearch
+  initialQuery: string
   onClose: () => void
   extra?: (query: string) => ReactNode
 }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const [remoteState, setRemoteState] = useState<{ query: string; items: SearchItem[]; error: string | null }>({
     query: '',
     items: [],
@@ -156,7 +199,10 @@ function SearchDialog({
   const ready = trimmed.length >= MIN_QUERY
 
   useEffect(() => {
-    inputRef.current?.focus()
+    const input = inputRef.current
+    input?.focus()
+    // Text z bubliny: kurzor na konec, ať se dá psát dál.
+    input?.setSelectionRange(input.value.length, input.value.length)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
@@ -308,7 +354,6 @@ function SearchDialog({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Hledat složky, procesy, Bibli, lidi…"
             aria-label="Hledat"
             role="combobox"
             aria-expanded={shown.length > 0}
@@ -335,7 +380,6 @@ function SearchDialog({
               {shown.length === 0 && <p className="db-search__hint">Složka je prázdná.</p>}
             </section>
           )}
-          {!folder && !ready && <p className="db-search__hint">Napiš aspoň dvě písmena.</p>}
           {!folder &&
             ready &&
             SEARCH_GROUP_ORDER.map((group) => {
